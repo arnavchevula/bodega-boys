@@ -67,6 +67,11 @@ export default async function Episode({
     .select("*")
     .eq("episode_id", episodeId);
   console.log(news_references);
+  const { data: advice, error: advice_error } = await db
+    .from("advice")
+    .select("*")
+    .eq("episode_id", episodeId)
+    .order("start_ms");
 
   const sortedEpisodes = [...(episodes ?? [])].sort((a, b) => {
     const left = getEpisodeSortKey(a.title);
@@ -182,7 +187,7 @@ export default async function Episode({
                     className={`flex flex-col items-center ${!speakers.includes(speaker) ? "opacity-30 grayscale" : ""}`}
                   >
                     <Avatar
-                      className={`size-32 hover:grayscale transition duration-300`}
+                      className={`size-32 hover:grayscale transition duration-300 border-2 border-white `}
                     >
                       <AvatarImage
                         src={images[speaker as keyof typeof images]?.src}
@@ -308,6 +313,7 @@ export default async function Episode({
               }
               media_references={media_references ?? []}
               news_references={news_references ?? []}
+              advice={advice ?? []}
             />
             <TranscriptViewer
               utterances={utterances ?? []}

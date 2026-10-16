@@ -118,6 +118,27 @@ export function getMediaReferenceColor(mediaReference: string) {
   }
 }
 
+export function getAdviceColor(category: string) {
+  switch (category) {
+    case "romance":
+      return "bg-rose-400 text-white";
+    case "family":
+      return "bg-amber-400 text-white";
+    case "friendship":
+      return "bg-sky-400 text-white";
+    case "money":
+      return "bg-emerald-400 text-white";
+    case "career":
+      return "bg-violet-400 text-white";
+    case "health":
+      return "bg-teal-400 text-white";
+    case "lifestyle":
+      return "bg-orange-400 text-white";
+    default:
+      return "bg-gray-400 text-white";
+  }
+}
+
 export function getInitials(name: string) {
   return name
     .trim()

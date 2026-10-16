@@ -87,3 +87,26 @@ export interface NewsReference {
   summary: string;
   url: string | null;
 }
+
+export type AdviceCategory =
+  | "romance"
+  | "family"
+  | "friendship"
+  | "money"
+  | "career"
+  | "health"
+  | "lifestyle"
+  | "other";
+
+export interface Advice {
+  id: string;
+  episode_id: string;
+  speaker: string;
+  start_ms: number;
+  end_ms: number;
+  category: AdviceCategory;
+  advice: string;
+  context: string | null;
+  quote: string | null;
+  is_serious: boolean;
+}

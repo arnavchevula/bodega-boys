@@ -23,7 +23,7 @@ export default function TranscriptViewer({
 
   return (
     <div className=" p-4 rounded-md" id={"transcript"}>
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="flex items-end justify-between gap-2 mb-2 lg:flex-row flex-col lg:items-center">
         <div className="flex items-center gap-2">
           <Button
             onClick={() => {
@@ -64,13 +64,20 @@ export default function TranscriptViewer({
           </div>
         </div>
       </div>
-      <ScrollArea className="h-screen w-full rounded-md mt-2 backdrop-blur-md">
+      <ScrollArea className="h-screen w-full rounded-md mt-2">
         {transcript?.map((utterance, index) => {
           return (
             <div
               key={utterance.id}
-              className="text-lg fadeIn"
-              style={{ opacity: 0, animationDelay: `${index * 0.1}s` }}
+              // content-visibility lets the browser skip off-screen rows; with
+              // ~1000 rows, hit-testing them all made page scrolling choppy.
+              className="text-lg fadeIn [content-visibility:auto] [contain-intrinsic-size:auto_80px]"
+              // Only stagger the first rows; an uncapped delay kept ~1000
+              // animations starting for minutes after load and made scrolling choppy.
+              style={{
+                opacity: 0,
+                animationDelay: `${Math.min(index, 15) * 0.05}s`,
+              }}
             >
               <div
                 className={`flex items-center justify-between border-l-2 ${getBorderColor(utterance.speaker)} pl-2 `}

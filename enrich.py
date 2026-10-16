@@ -11,6 +11,7 @@ import argparse
 import textwrap
 import traceback
 import anthropic
+from typing import Literal
 from pydantic import BaseModel
 claude = anthropic.Anthropic()
 supabase: Client = create_client(
@@ -18,19 +19,23 @@ supabase: Client = create_client(
         os.environ["SUPABASE_KEY"],
     )
 
+# No `X | None` fields or defaults in these models: each nullable/optional field
+# inflates the compiled structured-output grammar, and with all of them the API
+# rejects the schema as "too large". Optional text comes back as "" instead and
+# is converted to NULL on insert via blank_to_none().
 class CharacterEntry(BaseModel):
     name: str                       # must match existing_characters name, or a new name
     is_new: bool
-    description: str | None = None  # only meaningful when is_new
+    description: str                # only meaningful when is_new, else ""
     start_ms: int
     end_ms: int
-    context: str | None = None
+    context: str
 
 class AkaEntry(BaseModel):
     term: str
     host: str                       # "Desus" | "Mero"
     is_new: bool
-    explanation: str | None = None
+    explanation: str                # "" when not newly coined
     start_ms: int
 
 class StoryEntry(BaseModel):
@@ -42,7 +47,7 @@ class StoryEntry(BaseModel):
 class MediaReferenceEntry(BaseModel):
     title: str
     media_type: str
-    start_ms: int | None = None
+    start_ms: int
 
 class ChapterEntry(BaseModel):
     title: str
@@ -52,9 +57,9 @@ class QuoteEntry(BaseModel):
     speaker: str
     quote: str
     start_ms: int
-    foreshadowing: bool = False
-    dark_desus: bool = False
-    hollywood_desus: bool = False
+    foreshadowing: bool
+    dark_desus: bool
+    hollywood_desus: bool
 
 class NewsReferenceEntry(BaseModel):
     speaker: str
@@ -62,6 +67,16 @@ class NewsReferenceEntry(BaseModel):
     end_ms: int
     headline: str
     summary: str
+
+class AdviceEntry(BaseModel):
+    speaker: str
+    start_ms: int
+    end_ms: int
+    category: Literal["romance", "family", "friendship", "money", "career", "health", "lifestyle", "other"]
+    advice: str
+    context: str
+    quote: str                      # "" when there's no standout line
+    is_serious: bool
 
 class EnrichmentResult(BaseModel):
     content_start_ms: int
@@ -74,6 +89,7 @@ class EnrichmentResult(BaseModel):
     quotes: list[QuoteEntry]        # standalone notable/quotable lines
     sucio_utterance_starts: list[int]  # start_ms of every utterance in a porn/sex-related exchange
     news_references: list[NewsReferenceEntry]  # real-world news/event references
+    advice: list[AdviceEntry]       # life/romantic/etc. advice the hosts give
     mero_smacked_score: int         # 0-10, episode-level "smack city" rating
 
 KNOWN_HOSTS = {"Desus Nice", "The Kid Mero", "Victor Lopez"}
@@ -84,6 +100,8 @@ CALLOUT_PATTERN = re.compile(r"bodega boys episode \d+", re.IGNORECASE)
 
 ENRICHMENT_SYSTEM_PROMPT = textwrap.dedent(f"""\
     You extract structured metadata from a transcript of the Bodega Boys podcast, hosted by Desus Nice and The Kid Mero (sometimes joined by Victor).
+
+    Every field in the output schema is required. For a text field that doesn't apply (e.g. a `description` for an already-known character, or an `explanation` for a repeated AKA), output an empty string "" rather than inventing filler.
 
     Each transcript line is prefixed with its exact start_ms in brackets, e.g. `[123456] Desus Nice: ...`. Whenever you report a `start_ms` field anywhere in your output, copy the bracketed value from the corresponding line verbatim — never estimate or round it. This is especially important for `sucio_utterance_starts`, since those values are matched exactly against the transcript's own timestamps to compute a word count; a value that isn't copied from a bracket will fail to match anything.
 
@@ -112,6 +130,7 @@ ENRICHMENT_SYSTEM_PROMPT = textwrap.dedent(f"""\
     `mero_smacked_score`: a single 0-10 rating, for the whole episode, of how "high"/ blazed / stoned  Mero is during the podcast. Usually Mero smokes cannabis prior to the recording and they will frequently reference it by Desus saying "how smacked are you Mero" or "Smack City" Or "How High are you right now Mero?" Or some variation of this. Mero will also mention how much he smoked or how high he is. 0 is no signal either way, 10 means the episode is dominated by how high he is or desus mentioning it. Weigh it by the volume and intensity of that material across the full episode, not one line.
     `media_references`: films, music, TV shows, theatre or business ideas the hosts riff on or react to — distinct from `news_references` (real-world news/current events) and `stories` (personal anecdotes). Report the `title`, `media_type` ("film", "music", "album", "song", "artist", "show", "musical", "play" or "business idea"), and the `start_ms` of the discussion. Don't guess at outside details or a URL — capture only what's in the transcript itself. Make sure all the hip hop references are captured, frequently the hosts will discuss hip hop and other forms of music ranging from indie rock to metal to pop.
     `news_references`: real-world news stories or current events the hosts riff on or react to — distinct from `media_references` (movies/music/shows/business ideas) and `stories` (personal anecdotes). Report the `speaker`, `start_ms`/`end_ms` of the discussion, a short `headline` describing the news item, and a one-sentence `summary` of what they actually said about it. Don't guess at outside details or a URL — capture only what's in the transcript itself.
+    `advice`: moments where a host gives advice or a tip — romantic/relationship advice, dating, family, friendship, money, career, health, or general life advice. These often come up when reacting to a story or news item, discussing personal anecdotes, or riffing on what someone "should have done." Report the `speaker` giving it, `start_ms`/`end_ms` of the exchange, a `category`, the advice itself as one plain sentence in `advice`, a short `context` of what prompted it, and, if there's a great line, the best verbatim `quote`. Set `is_serious: false` when the advice is clearly a bit — absurd, ironic, or deliberately terrible advice played for laughs — and `true` when it's sincere, even if delivered jokingly. Only log actual guidance aimed at someone (the listener, a caller, each other, "the youth"), not every opinion or hot take — those belong in `quotes`. If both hosts weigh in on the same question with different advice, that's one entry per host.
     """)
 SPANISH_SIGNAL_THRESHOLD = 0.15
 SPANISH_MIN_WORDS = 3
@@ -259,6 +278,9 @@ def wordcount_signal(utterances: list[dict]) -> str: # 'confirm' | 'contradict' 
         return "silent"
     return "confirm" if desus > mero else "contradict"
 
+def blank_to_none(value):
+    return value if value and value.strip() else None
+
 def db_insert(table, payload, dry_run):
     if dry_run:
         print(f"[DRY RUN] would insert into {table}: {payload}")
@@ -292,7 +314,7 @@ def db_delete(table, match, dry_run):
 CHILD_TABLES = [
     "character_appearances", "aka_mentions", "stories",
     "media_references", "chapters", "quotes", "episode_topics",
-    "news_references",
+    "news_references", "advice",
 ]
 
 def clear_episode_children(episode_id, dry_run):
@@ -342,12 +364,12 @@ def enrich_episode(episode, utterances, existing_characters, existing_akas, exis
                 "episode_id": episode["id"],
                 "start_ms": character.start_ms,
                 "end_ms": character.end_ms,
-                "context": character.context,
+                "context": blank_to_none(character.context),
             }, dry_run)
         elif character.is_new:
             character_id = db_insert("characters", {
                 "name": character.name,
-                "description": character.description,
+                "description": blank_to_none(character.description),
                 "first_episode_id": episode["id"],
             }, dry_run)
             db_insert("character_appearances", {
@@ -355,7 +377,7 @@ def enrich_episode(episode, utterances, existing_characters, existing_akas, exis
                 "episode_id": episode["id"],
                 "start_ms": character.start_ms,
                 "end_ms": character.end_ms,
-                "context": character.context,
+                "context": blank_to_none(character.context),
             }, dry_run)
             character_map[key] = character_id
     print(f"passed character insert")
@@ -372,7 +394,7 @@ def enrich_episode(episode, utterances, existing_characters, existing_akas, exis
             aka_id = db_insert("akas", {
                 "term": aka.term,
                 "host": aka.host,
-                "explanation": aka.explanation,
+                "explanation": blank_to_none(aka.explanation),
                 "first_episode_id": episode["id"],
             }, dry_run)
             db_insert("aka_mentions", {
@@ -443,6 +465,19 @@ def enrich_episode(episode, utterances, existing_characters, existing_akas, exis
             "summary": news_reference.summary,
         }, dry_run)
     print(f"passed news reference insert")
+    for advice in result.advice:
+        db_insert("advice", {
+            "episode_id": episode["id"],
+            "speaker": advice.speaker,
+            "start_ms": advice.start_ms,
+            "end_ms": advice.end_ms,
+            "category": advice.category,
+            "advice": advice.advice,
+            "context": blank_to_none(advice.context),
+            "quote": blank_to_none(advice.quote),
+            "is_serious": advice.is_serious,
+        }, dry_run)
+    print(f"passed advice insert")
     sucio_starts = set(result.sucio_utterance_starts)
     print((f"sucio starts: {sucio_starts}"))
     sucio_word_count = sum(
