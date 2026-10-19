@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -31,20 +31,17 @@ export default function InfoSection({
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
 
-  // Radix unmounts closed content, so re-attach the observer each time the
-  // section opens. Observing the unclipped inner div keeps this accurate
-  // while the outer wrapper is capped.
-  useEffect(() => {
-    const el = contentRef.current;
-    if (!el) return;
+  // Runs whenever the content div mounts (including each time the section
+  // reopens) and disconnects when it unmounts. Observing the unclipped inner
+  // div keeps this accurate while the outer wrapper is capped.
+  const measureRef = useCallback((el: HTMLDivElement) => {
     const observer = new ResizeObserver(() =>
       setOverflows(el.offsetHeight > PREVIEW_HEIGHT),
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [open]);
+  }, []);
 
   function showLess() {
     setExpanded(false);
@@ -88,7 +85,7 @@ export default function InfoSection({
           className="relative overflow-hidden"
           style={expanded ? undefined : { maxHeight: PREVIEW_HEIGHT }}
         >
-          <div ref={contentRef}>{children}</div>
+          <div ref={measureRef}>{children}</div>
           {overflows && !expanded && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-background" />
           )}

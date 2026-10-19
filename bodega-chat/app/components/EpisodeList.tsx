@@ -35,10 +35,17 @@ export default function EpisodeList({ episodes }: { episodes: Episodes[] }) {
       keys: ["title", "speakers"], // fields to search
       threshold: 0.8, // 0 = exact, 1 = match anything
     });
-  }, []);
-  const results = query ? fuse.search(query) : [];
-  const displayItems =
-    results.length > 0 ? results.map(({ item }) => item) : episodes;
+  }, [episodes]);
+  // Memoized so displayItems keeps the same array reference between renders;
+  // otherwise filteredItems below would recompute every render.
+  const { resultCount, displayItems } = useMemo(() => {
+    const results = query ? fuse.search(query) : [];
+    return {
+      resultCount: results.length,
+      displayItems:
+        results.length > 0 ? results.map(({ item }) => item) : episodes,
+    };
+  }, [fuse, query, episodes]);
   const anchorCategory = useComboboxAnchor();
   const anchorSpeaker = useComboboxAnchor();
 
@@ -80,7 +87,7 @@ export default function EpisodeList({ episodes }: { episodes: Episodes[] }) {
             <Search />
           </InputGroupAddon>
           <InputGroupAddon align="inline-end">
-            {results.length} results
+            {resultCount} results
           </InputGroupAddon>
         </InputGroup>
         <div className="mt-2 flex gap-2 flex-col sm:flex-row flex-1">
