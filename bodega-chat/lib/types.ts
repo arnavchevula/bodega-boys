@@ -110,3 +110,22 @@ export interface Advice {
   quote: string | null;
   is_serious: boolean;
 }
+
+export interface Profile {
+  id: string;
+  username: string;
+}
+
+export interface Annotations {
+  id: string;
+  episode_id: string;
+  utterance_id: string;
+  author_id: string;
+  kind: "note" | "correction";
+  body: string;
+  quoted_text: string;
+  status: "visible" | "hidden";
+  created_at: string;
+  edited_at: string | null;
+  author: Profile | null;
+}

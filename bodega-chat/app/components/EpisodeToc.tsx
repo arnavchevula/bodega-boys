@@ -2,13 +2,13 @@
 import { useState, useEffect } from "react";
 
 const sections = [
-  { label: "Full Transcript", id: "transcript" },
   { label: "Stories", id: "stories" },
   { label: "Quotes", id: "quotes" },
   { label: "Advice", id: "advice" },
   { label: "Characters", id: "characters" },
   { label: "Media References", id: "media_references" },
   { label: "News References", id: "news_references" },
+  { label: "Full Transcript", id: "transcript" },
 ];
 
 export default function EpisodeToc() {

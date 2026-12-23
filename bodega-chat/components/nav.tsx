@@ -10,9 +10,38 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useAuthUserId } from "@/lib/use-auth";
+import { getBrowserSupabase } from "@/lib/supabase-browser";
 
 export function Nav() {
   const pathname = usePathname();
+  const userId = useAuthUserId();
+  const [userName, setUserName] = useState<string | null>(null);
+  const supabase = getBrowserSupabase();
+  // https://devtrium.com/posts/async-functions-useeffect check bottom for info on race condition and why we use ignore flag
+  useEffect(() => {
+    let ignore = false;
+    const getUserName = async () => {
+      if (userId) {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", userId)
+          .single();
+        if (error) {
+          console.error(error);
+        }
+        if (!ignore) {
+          setUserName(data.username);
+        }
+      }
+    };
+    getUserName().catch(console.error);
+    return () => {
+      ignore = true;
+    };
+  }, [userId, supabase]);
 
   return (
     <nav className=" sticky top-0 z-49 py-2 backdrop-blur-lg text-sm bg-linear-to-r from-blue-500/80 to-blue-800/80 text-white">
@@ -51,7 +80,7 @@ export function Nav() {
         <div className="flex gap-x-2 items-center">
           <div className="flex items-center gap-x-1">
             <User />
-            <p>Login</p>
+            <p>{userName || "Login"}</p>
           </div>
           <div className="flex items-center sm:hidden">
             <Sheet>

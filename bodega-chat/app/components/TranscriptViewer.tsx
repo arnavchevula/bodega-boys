@@ -1,25 +1,42 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import UtteranceRow from "../components/UtteranceRow";
 import { getBorderColor, getInitials, images, getWordCount } from "@/lib/utils";
 import { supabase } from "@/lib/db";
-import type { Episodes, Utterances } from "@/lib/types";
+import type { Episodes, Utterances, Annotations } from "@/lib/types";
 
+function selectUtterance(id: string) {
+  window.history.pushState(null, "", `?u=${id}`);
+}
 export default function TranscriptViewer({
   utterances,
   episode,
   activeHosts,
   full_transcript,
+  annotations,
 }: {
   utterances: Utterances[];
   episode: Episodes;
   activeHosts: string[];
   full_transcript: string;
+  annotations: Annotations[];
 }) {
   const [transcript, setTranscript] = useState(utterances);
   const [activeSpeaker, setActiveSpeaker] = useState<string>("");
+  const searchParams = useSearchParams();
+  const selectedId = searchParams.get("u");
+
+  const annotationCount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of annotations) {
+      map.set(a.utterance_id, (map.get(a.utterance_id) || 0) + 1);
+    }
+    return map;
+  }, [annotations]);
 
   return (
     <div className=" p-4 rounded-md" id={"transcript"}>
@@ -79,40 +96,13 @@ export default function TranscriptViewer({
                 animationDelay: `${Math.min(index, 15) * 0.05}s`,
               }}
             >
-              <div
-                className={`flex items-center justify-between border-l-2 ${getBorderColor(utterance.speaker)} pl-2 `}
-              >
-                <div className="flex items-center gap-2">
-                  <Avatar className="size-8">
-                    <AvatarImage
-                      src={
-                        images[utterance.speaker as keyof typeof images]?.src
-                      }
-                      alt={utterance.speaker}
-                    />
-                    <AvatarFallback>
-                      {getInitials(utterance.speaker)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <h2 className="italic text-neutral-700 font-bold tracking-tight text-xl">
-                    {utterance?.speaker}
-                  </h2>{" "}
-                </div>
-
-                <a
-                  className="underline"
-                  target="_blank"
-                  href={`https://youtube.com/watch?v=${episode.youtube_id}&t=${Math.floor(utterance.start_ms / 1000)}`}
-                >
-                  <div className="text-sm">
-                    {Math.floor(utterance.start_ms / 3600000) % 24}:
-                    {Math.floor(utterance.start_ms / 60000) % 60}:
-                    {Math.floor(utterance.start_ms / 1000) % 60}
-                  </div>
-                </a>
-              </div>
-
-              <p className="text-sm px-4 py-1">{utterance?.text}</p>
+              <UtteranceRow
+                utterance={utterance}
+                annotationCount={annotationCount.get(utterance.id) || 0}
+                isSelected={utterance.id === selectedId}
+                onSelect={selectUtterance}
+                youtubeID={episode.youtube_id}
+              />
             </div>
           );
         })}

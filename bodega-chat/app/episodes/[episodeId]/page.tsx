@@ -22,6 +22,8 @@ import EpisodeToc from "@/app/components/EpisodeToc";
 import Link from "next/link";
 import EpisodeInfo from "@/app/components/EpisodeInfo";
 import type { CharacterAppearance } from "@/lib/types";
+import AnnotationSlot from "@/app/components/AnnotationSlot";
+import { useRouter } from "next/dist/client/components/navigation";
 
 export default async function Episode({
   params,
@@ -42,7 +44,6 @@ export default async function Episode({
     .from("stories")
     .select("*")
     .eq("episode_id", episodeId);
-  console.log(stories);
 
   const { data: characters, error: character_error } = await db
     .from("character_appearances")
@@ -50,28 +51,31 @@ export default async function Episode({
       "id, character_id  (id, description, name, first_episode_id) , episode_id, start_ms, end_ms, context",
     )
     .eq("episode_id", episodeId);
-  console.log(characters);
 
   const { data: quotes, error: quotes_error } = await db
     .from("quotes")
     .select("*")
     .eq("episode_id", episodeId);
-  console.log(quotes);
   const { data: media_references, error: media_reference_error } = await db
     .from("media_references")
     .select("*")
     .eq("episode_id", episodeId);
-  console.log(media_references);
   const { data: news_references, error: news_reference_error } = await db
     .from("news_references")
     .select("*")
     .eq("episode_id", episodeId);
-  console.log(news_references);
   const { data: advice, error: advice_error } = await db
     .from("advice")
     .select("*")
     .eq("episode_id", episodeId)
     .order("start_ms");
+  const { data: annotations, error: annotation_error } = await db
+    .from("annotations")
+    .select(
+      "id, episode_id, utterance_id, author_id(id,username), kind, body, status, created_at, edited_at ",
+    )
+    .eq("episode_id", episodeId)
+    .order("created_at", { ascending: false });
 
   const sortedEpisodes = [...(episodes ?? [])].sort((a, b) => {
     const left = getEpisodeSortKey(a.title);
@@ -95,7 +99,11 @@ export default async function Episode({
   const nextEpisode = sortedEpisodes[findEpisodeIndex + 1];
   const { data: utterances, error: utterance_error } = await db
     .from("utterances")
-    .select("*")
+    // Not "*": these rows are props to client components, so every column is
+    // serialized into the RSC payload. embedding (512 floats/row) isn't used here.
+    .select(
+      "id, episode_id, created_at, speaker, text, start_ms, end_ms, sentiment, search",
+    )
     .eq("episode_id", episodeId)
     .order("start_ms");
   const { data: transcript, error: transcript_error } = await db
@@ -317,13 +325,17 @@ export default async function Episode({
             />
             <TranscriptViewer
               utterances={utterances ?? []}
+              annotations={annotations ?? []}
               episode={episode!}
               activeHosts={activeHosts}
               full_transcript={transcript?.full_text ?? ""}
             />
           </div>
-          <aside className="hidden lg:block">
-            <EpisodeToc />
+          <aside>
+            <AnnotationSlot
+              utterances={utterances ?? []}
+              annotations={annotations ?? []}
+            />
           </aside>
         </div>
       </div>
