@@ -146,6 +146,10 @@ export function getInitials(name: string) {
     .map((word) => word[0].toUpperCase())
     .join("");
 }
+export function getProfileInitials(username: string) {
+  if (!username) return "";
+  return username.split("")[0].toUpperCase();
+}
 
 export function getRelativeTime(timestamp: string) {
   const now = new Date();

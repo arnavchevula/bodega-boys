@@ -13,11 +13,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuthUserId } from "@/lib/use-auth";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
+import ProfileSettings from "@/app/components/ProfileSettings";
 
 export function Nav() {
   const pathname = usePathname();
   const userId = useAuthUserId();
   const [userName, setUserName] = useState<string | null>(null);
+  const [openProfileModal, setOpenProfileModal] = useState(false);
   const supabase = getBrowserSupabase();
   // https://devtrium.com/posts/async-functions-useeffect check bottom for info on race condition and why we use ignore flag
   useEffect(() => {
@@ -78,10 +80,19 @@ export function Nav() {
           </div>
         </div>
         <div className="flex gap-x-2 items-center">
-          <div className="flex items-center gap-x-1">
+          <Button
+            className="flex items-center gap-x-1 hover:text-slate-400 bg-transparent hover:bg-transparent"
+            onClick={() => setOpenProfileModal(true)}
+          >
             <User />
             <p>{userName || "Login"}</p>
-          </div>
+          </Button>
+          <ProfileSettings
+            openProfileModal={openProfileModal}
+            setOpenProfileModal={setOpenProfileModal}
+            userName={userName}
+            userId={userId}
+          />
           <div className="flex items-center sm:hidden">
             <Sheet>
               <SheetTrigger asChild>

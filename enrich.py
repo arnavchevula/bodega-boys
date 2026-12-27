@@ -288,7 +288,7 @@ def db_insert(table, payload, dry_run):
     response = supabase.table(table).insert(payload).execute()
     if not response.data:
         raise RuntimeError(f"Insert into {table} returned no rows (blocked by RLS, or a silent failure) — payload: {payload}")
-    print(f"insert data: {response}")
+    # print(f"insert data: {response}")
     return response.data[0].get("id") or response.data[0].get("topic_id")
 
 def db_update(table, payload, match, dry_run):
@@ -331,7 +331,7 @@ def enrich_episode(episode, utterances, existing_characters, existing_akas, exis
     character_map = {c["name"].lower(): c["id"] for c in existing_characters}
     aka_map = {a["term"].lower(): a["id"] for a in existing_akas}
     topic_map = {t["name"].lower(): t["id"] for t in existing_topics}
-    print(f"character_map: {character_map}\naka_map: {aka_map}\ntopic_map: {topic_map}")
+    # print(f"character_map: {character_map}\naka_map: {aka_map}\ntopic_map: {topic_map}")
     transcript = "\n".join(f'[{u["start_ms"]}] {u["speaker"]}: {u["text"]}' for u in utterances)
     print(f"Transcript for episode {episode['id']}:\n{transcript[:500]}...")  # print first 500 chars
     with claude.messages.stream(
