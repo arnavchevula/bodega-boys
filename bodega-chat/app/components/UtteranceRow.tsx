@@ -1,7 +1,14 @@
 import { memo } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getBorderColor, getInitials, images } from "@/lib/utils";
+import {
+  getBorderColor,
+  getInitials,
+  images,
+  formatTimestamp,
+} from "@/lib/utils";
 import { Annotations, Utterances } from "@/lib/types";
+import { MessageSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default memo(function UtteranceRow({
   utterance,
@@ -34,18 +41,27 @@ export default memo(function UtteranceRow({
             {utterance?.speaker}
           </h2>{" "}
         </div>
+        <div className="flex gap-2 items-center">
+          {annotationCount > 0 && (
+            <Button
+              onClick={() => {
+                onSelect(utterance.id);
+              }}
+              className="tabular-nums"
+            >
+              <MessageSquare size={14} />
+              {annotationCount}
+            </Button>
+          )}
 
-        <a
-          className="underline"
-          target="_blank"
-          href={`https://youtube.com/watch?v=${youtubeID}&t=${Math.floor(utterance.start_ms / 1000)}`}
-        >
-          <div className="text-sm">
-            {Math.floor(utterance.start_ms / 3600000) % 24}:
-            {Math.floor(utterance.start_ms / 60000) % 60}:
-            {Math.floor(utterance.start_ms / 1000) % 60}
-          </div>
-        </a>
+          <a
+            className="underline tabular-nums"
+            target="_blank"
+            href={`https://youtube.com/watch?v=${youtubeID}&t=${Math.floor(utterance.start_ms / 1000)}`}
+          >
+            <div className="text-sm">{formatTimestamp(utterance.start_ms)}</div>
+          </a>
+        </div>
       </div>
       <div className="text-sm px-4 py-1">
         <div

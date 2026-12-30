@@ -6,6 +6,7 @@ import { Pencil, Trash } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { useAnnotations } from "./AnnotationsProvider";
 function AnnotationItem({
   annotation,
   userId,
@@ -19,6 +20,7 @@ function AnnotationItem({
   const [editAnnotationData, setEditAnnotationData] = useState(annotation.body);
   const supabase = getBrowserSupabase();
   const router = useRouter();
+  const { dispatch } = useAnnotations();
   const editAnnotation = () => {
     console.log("edit annotation", annotation.id);
     setEditAnnotationMode(true);
@@ -32,13 +34,28 @@ function AnnotationItem({
         body: editAnnotationData,
       })
       .eq("id", annotation.id)
+      .select("*")
       .single();
     if (error) {
       console.error(error);
       return;
     }
     setEditAnnotationMode(false);
-    router.refresh();
+    console.log("return update row: ", data);
+    dispatch({ type: "updated", annotation: data });
+  };
+  const deleteAnnotation = async () => {
+    console.log("delete annotation", annotation.id);
+    const { data, error } = await supabase
+      .from("annotations")
+      .delete()
+      .eq("id", annotation.id)
+      .single();
+    if (error) {
+      console.error(error);
+      return;
+    }
+    dispatch({ type: "deleted", id: annotation.id });
   };
   return (
     <div key={annotation.id}>
@@ -66,7 +83,12 @@ function AnnotationItem({
             >
               <Pencil size={16} />
             </button>
-            <button className="text-slate-500 hover:text-slate-700">
+            <button
+              className="text-slate-500 hover:text-slate-700"
+              onClick={() => {
+                deleteAnnotation();
+              }}
+            >
               <Trash size={16} />
             </button>
           </div>

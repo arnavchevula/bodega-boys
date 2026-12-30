@@ -8,6 +8,7 @@ import UtteranceRow from "../components/UtteranceRow";
 import { getBorderColor, getInitials, images, getWordCount } from "@/lib/utils";
 import { supabase } from "@/lib/db";
 import type { Episodes, Utterances, Annotations } from "@/lib/types";
+import { useAnnotations } from "./AnnotationsProvider";
 
 function selectUtterance(id: string) {
   window.history.pushState(null, "", `?u=${id}`);
@@ -17,18 +18,17 @@ export default function TranscriptViewer({
   episode,
   activeHosts,
   full_transcript,
-  annotations,
 }: {
   utterances: Utterances[];
   episode: Episodes;
   activeHosts: string[];
   full_transcript: string;
-  annotations: Annotations[];
 }) {
   const [transcript, setTranscript] = useState(utterances);
   const [activeSpeaker, setActiveSpeaker] = useState<string>("");
   const searchParams = useSearchParams();
   const selectedId = searchParams.get("u");
+  const { annotations } = useAnnotations();
 
   const annotationCount = useMemo(() => {
     const map = new Map<string, number>();

@@ -5,7 +5,7 @@ import { getBrowserSupabase } from "@/lib/supabase-browser";
 import { useAuthUserId } from "@/lib/use-auth";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useRouter } from "next/navigation";
+import { useAnnotations } from "./AnnotationsProvider";
 
 function ComposeAnnotation({ utterance }: { utterance: any }) {
   const [compose, setCompose] = useState(false);
@@ -14,7 +14,7 @@ function ComposeAnnotation({ utterance }: { utterance: any }) {
   const turnstileRef = useRef<TurnstileInstance | null>(null);
   const [annotation, setAnnotation] = useState<string>("");
   const supabase = getBrowserSupabase();
-  const router = useRouter();
+  const { dispatch } = useAnnotations();
 
   const sendCaptcha = async (token: string) => {
     if (token) {
@@ -43,17 +43,23 @@ function ComposeAnnotation({ utterance }: { utterance: any }) {
     console.log("submitAnnotation");
     e.preventDefault();
     if (!annotation) return;
-    const { data, error } = await supabase.from("annotations").insert({
-      kind: "note",
-      utterance_id: utterance.id,
-      body: annotation,
-    });
+    const { data, error } = await supabase
+      .from("annotations")
+      .insert({
+        kind: "note",
+        utterance_id: utterance.id,
+        body: annotation,
+      })
+      .select("*")
+      .single();
     if (error) {
       console.error(error);
       return;
     }
     setCompose(false);
-    router.refresh();
+    console.log("return create row: ", data);
+
+    dispatch({ type: "added", annotation: data });
   };
   return (
     <div>

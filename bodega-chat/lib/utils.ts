@@ -169,3 +169,11 @@ export function getRelativeTime(timestamp: string) {
     return `${days} day${days !== 1 ? "s" : ""} ago`;
   }
 }
+
+export function formatTimestamp(ms: number) {
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor(ms / 60_000) % 60;
+  const s = Math.floor(ms / 1000) % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${h}:${pad(m)}:${pad(s)}`; // 0:00:01, 1:12:05
+}

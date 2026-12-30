@@ -8,7 +8,6 @@ import {
   Leaf,
   Rose,
   User,
-  MicVocal,
 } from "lucide-react";
 import {
   getInitials,
@@ -18,13 +17,11 @@ import {
   getEpisodeSortKey,
 } from "@/lib/utils";
 import TranscriptViewer from "@/app/components/TranscriptViewer";
-import EpisodeToc from "@/app/components/EpisodeToc";
 import Link from "next/link";
 import EpisodeInfo from "@/app/components/EpisodeInfo";
 import type { CharacterAppearance } from "@/lib/types";
 import AnnotationSlot from "@/app/components/AnnotationSlot";
-import { useRouter } from "next/dist/client/components/navigation";
-
+import { AnnotationsProvider } from "@/app/components/AnnotationsProvider";
 export default async function Episode({
   params,
 }: {
@@ -106,6 +103,7 @@ export default async function Episode({
     )
     .eq("episode_id", episodeId)
     .order("start_ms");
+  if (utterance_error) console.error("utterances", utterance_error);
   const { data: transcript, error: transcript_error } = await db
     .from("transcripts")
     .select("*")
@@ -312,31 +310,33 @@ export default async function Episode({
           className="lg:grid
     lg:grid-cols-[1fr_200px] lg:gap-8"
         >
-          <div className="fadeIn">
-            <EpisodeInfo
-              stories={stories ?? []}
-              quotes={quotes ?? []}
-              characters={
-                (characters as unknown as CharacterAppearance[]) ?? []
-              }
-              media_references={media_references ?? []}
-              news_references={news_references ?? []}
-              advice={advice ?? []}
-            />
-            <TranscriptViewer
-              utterances={utterances ?? []}
-              annotations={annotations ?? []}
-              episode={episode!}
-              activeHosts={activeHosts}
-              full_transcript={transcript?.full_text ?? ""}
-            />
-          </div>
-          <aside>
-            <AnnotationSlot
-              utterances={utterances ?? []}
-              annotations={annotations ?? []}
-            />
-          </aside>
+          <AnnotationsProvider initial={annotations}>
+            <div className="fadeIn">
+              <EpisodeInfo
+                stories={stories ?? []}
+                quotes={quotes ?? []}
+                characters={
+                  (characters as unknown as CharacterAppearance[]) ?? []
+                }
+                media_references={media_references ?? []}
+                news_references={news_references ?? []}
+                advice={advice ?? []}
+              />
+              <TranscriptViewer
+                utterances={utterances ?? []}
+                annotations={annotations ?? []}
+                episode={episode!}
+                activeHosts={activeHosts}
+                full_transcript={transcript?.full_text ?? ""}
+              />
+            </div>
+            <aside>
+              <AnnotationSlot
+                utterances={utterances ?? []}
+                annotations={annotations ?? []}
+              />
+            </aside>
+          </AnnotationsProvider>
         </div>
       </div>
 
